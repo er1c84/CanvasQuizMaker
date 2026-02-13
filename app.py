@@ -8,6 +8,7 @@ from utils import (
     generate_all_combinations,
     generate_sample,
     render_with_sample,
+    make_rng,
 )
 
 # Minimal single-page app
@@ -63,6 +64,8 @@ st.session_state.setdefault("variables", {})
 st.session_state.setdefault("question_template", "")
 st.session_state.setdefault("question_type", "Multiple Choice")
 st.session_state.setdefault("last_sample", {})
+st.session_state.setdefault("seed", "")
+st.session_state.setdefault("question_id", "single_question")
 
 # Save/Load functionality
 st.sidebar.header("💾 Save/Load")
@@ -161,6 +164,18 @@ with c1:
 
 with c2:
     st.header("Editor")
+    st.session_state.seed = st.text_input(
+        "Seed (optional)",
+        value=st.session_state.seed,
+        placeholder="e.g./ exam-1 or quiz-2026",
+    )
+    st.session_state.question_id = st.text_input(
+        "Question ID (optional)",
+        value=st.session_state.question_id,
+        help="Use a stable id per question, like q1_shift_add",
+    )
+        
+
     question_types = [
         "Multiple Choice",
         "Short Answer",
@@ -242,16 +257,20 @@ with c2:
         key="sample_count",
     )
     gen_col1, gen_col2, gen_col3 = st.columns([1, 1, 1])
+
     if gen_col1.button("Generate Now"):
-        st.session_state.last_sample = generate_sample(st.session_state.variables)
+        rng = make_rng(st.session_state.seed, st.session_state.question_id, variant_idx=0)
+        st.session_state.last_sample = generate_sample(st.session_state.variables, rng=rng)
         st.session_state.multiple_samples = [st.session_state.last_sample]
+
     if gen_col2.button("Generate Samples"):
-        samples = [
-            generate_sample(st.session_state.variables)
-            for _ in range(int(sample_count))
-        ]
+        samples = []
+        for idx in range(int(sample_count)):
+            rng = make_rng(st.session_state.seed, st.session_state.question_id, variant_idx=idx)
+            samples.append(generate_sample(st.session_state.variables, rng=rng))
         st.session_state.multiple_samples = samples
         st.session_state.last_sample = samples[0]
+
     if gen_col3.button("All Combinations"):
         samples = generate_all_combinations(st.session_state.variables)
         st.session_state.multiple_samples = samples
